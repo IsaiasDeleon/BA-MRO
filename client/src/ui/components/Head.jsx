@@ -1,164 +1,376 @@
-import { useContext } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { AuthContext } from "../../auth/AuthContext"
-import { CardGustos } from "./CardGustos"
-import { CardNoti } from "./CardNoti"
-import { CardNotiAceptar } from "./CardNotiAceptar"
-import { CardComprar } from "./CardComprar"
-export const Head = ({ setEstadoMenu, numArticulos, numGustos,numNoti, elemntsGustos, DeleteItemGustos, setMenu, setClickProducto,setFiltros, filtros, elemntsNoti,EliminarNotiFicacion,ComprarProductoNoti }) => {
-    const onSubmitShowMenu = () => {
-        setEstadoMenu(true)
-    }
+import React, { useContext, useEffect, useState } from 'react';
+import { Container, Row, Col, Navbar, Form, InputGroup, Button, Badge } from 'react-bootstrap';
+import { Search, ShoppingBag, Heart, User, Bell } from 'react-feather';
+import { AuthContext } from '../../auth/AuthContext';
+import UserModal from './UserModal';
+import CartOffcanvas from './CartOffcanvas';
+import WishlistOffcanvas from './WishlistOffcanvas';
+import ProfileMenu from './ProfileMenu';
+import NotiOofcanvas from './Notioffcanvas';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { Noti } from './Notificaciones';
 
-    const { LogOut, user } = useContext(AuthContext);
-    let idU = user?.id;
-    let img = user?.img;
-    
-    if(user?.google === 1){
-        img = user?.img;
-    }else{
-        img = (img) ? `https://ba-mro.mx/Server/ImagesUser/${img}` : `https://ba-mro.mx/Server/Images/Ge.jpg`;
-    }
+const HTTP = axios.create({
+    baseURL: 'https://badgercore.cloud/MRO/Server/Data.php'
+});
+
+export const Head = ({
+    numArticulos,
+    numGustos,
+    elemntsGustos,
+    elemntsCarrito,
+    NumElementsCarrito,
+    numNoti,
+    ElementsCarrito,
+    elemntsNoti,
+    EliminarNotiFicacion,
+    ComprarProductoNoti,
+    reloadAll,
+    handleShowQuickViewModal,
+    setIdCard2,
+    DeleteItemGustos,
+    filtros,
+    setFiltros
+}) => {
+    const { user, Log } = useContext(AuthContext);
+    const idU = user?.id;
+
+    const [notiCarrito, setNotiCarrito] = useState();
+    const [activeNoti, setActiveNoti] = useState();
+
     const navigate = useNavigate();
-    const onLogout = () => {
-        LogOut();
-        setMenu(3);
-        navigate('/Login', {
-            replace: true
-        })
-    }
-    function IngresarLog(){
-        if(!idU){
-            LogOut();
-            setMenu(3);
-            navigate('/Login', {
-                replace: true
-            })
+
+    const [showUserModal, setShowUserModal] = useState(false);
+    const [showCart, setShowCart] = useState(false);
+    const [showWishlist, setShowWishlist] = useState(false);
+    const [showNoti, setShowNoti] = useState(false);
+    const [showAlert, setShowAlert] = useState(false);
+
+    const handleShowUserModal = () => setShowUserModal(true);
+    const handleCloseUserModal = () => setShowUserModal(false);
+
+    const handleShowCart = async () => {
+        if (idU) {
+            if (typeof NumElementsCarrito === 'function') {
+                await NumElementsCarrito(idU);
+            }
+
+            if (typeof ElementsCarrito === 'function') {
+                await ElementsCarrito(idU);
+            }
         }
-    }
-   
-    const handleChange = (event) => {
-        setFiltros({ ...filtros, text: event.target.value })
+
+        setShowCart(true);
     };
+
+    const handleCloseCart = () => setShowCart(false);
+
+    const handleShowWishlist = () => setShowWishlist(true);
+    const handleCloseWishlist = () => setShowWishlist(false);
+
+    const handleShowNoti = () => setShowNoti(true);
+    const handleCloseNoti = () => setShowNoti(false);
+
+    const handleAddToCart = async (idProduct) => {
+        setIdCard2(idProduct);
+        setShowAlert(true);
+
+        setTimeout(() => {
+            setShowAlert(false);
+        }, 5000);
+
+        setTimeout(async () => {
+            if (!idU) return;
+
+            if (typeof NumElementsCarrito === 'function') {
+                await NumElementsCarrito(idU);
+            }
+
+            if (typeof ElementsCarrito === 'function') {
+                await ElementsCarrito(idU);
+            }
+        }, 500);
+    };
+
+    const handleChange = (event) => {
+        setFiltros({
+            ...filtros,
+            text: event.target.value
+        });
+
+        navigate('/Productos', {
+            replace: true
+        });
+    };
+
+    useEffect(() => {
+        const hash = window.location.hash;
+        const queryString = hash.substring(hash.indexOf('?') + 1);
+        const urlParams = new URLSearchParams(queryString);
+
+        const encryptedUsername = urlParams.get('username');
+        const encryptedPassword = urlParams.get('password');
+
+        if (encryptedUsername && encryptedPassword) {
+            try {
+                HTTP.post('/Login', {
+                    user: encryptedUsername,
+                    pass: encryptedPassword
+                }).then((response) => {
+                    if (response.data) {
+                        const data = response.data;
+
+                        Log(
+                            data.Nombre,
+                            data.id,
+                            data.img,
+                            data.tipoUser,
+                            0,
+                            true,
+                            data.Empresa
+                        );
+
+                        setShowCart(true);
+                    } else {
+                        setNotiCarrito('UsuarioIncorrecto');
+                        setActiveNoti(true);
+
+                        setTimeout(() => {
+                            setActiveNoti(false);
+                        }, 5000);
+                    }
+                });
+            } catch (error) {
+                console.error('Error al desencriptar los datos:', error);
+            }
+        }
+    }, []);
+
     return (
         <>
-            <div style={{"zIndex":"2"}} className="text-center contenedorH">
-                <div className="d-flex justify-content-around ContendorHeight">
-                    <div className="d-flex justify-content-around ContenedorWidthH">
-                        <i className="bi bi-list menuShow" onClick={() => { onSubmitShowMenu() }}></i>
-                        <Link to={"/Inicio"} className="nav-link fw-bold TextShadowH HeadEnlaces paginasHead"  >Inicio</Link>
-                        {/* <a className="nav-link fw-bold TextSinShadowH HeadEnlaces paginasHead"  >Productos nuevos</a> */}
-                        <div className="input-group justify-content-center BuscadorH" >
-                            <input type="text" className="form-control align-middle" value={filtros.text} onChange={handleChange} placeholder="Buscar producto..." aria-label="Recipient's username" aria-describedby="button-addon2" />
-                            <button className="btn btn-outline-secondary" type="button" id="button-addon2"><i className="bi bi-search"></i></button>
-                        </div>
-                    </div>
-                    <div className="d-flex justify-content-around InconosRight">
-                        {
-                            idU ?
-                                <>
-                                    {/* <div>
-                                        <Link className="nav-link">
-                                        </Link>
-                                    </div> */}
-                                    <div>
-                                        <Link className="nav-link">
-                                        </Link>
-                                    </div>
+            <header style={{ position: 'fixed', top: 0, width: '100%', background: '#fff' }}>
+                <Container fluid style={{ padding: '16px 10px 5px' }}>
+                    <Row className="w-100 align-items-center g-0 gx-lg-3">
+                        <Col xxl={9} lg={8}>
+                            <div className="d-flex align-items-center justify-content-around">
+                                <Navbar.Brand
+                                    as={Link}
+                                    to="/Inicio"
+                                    className="d-none d-lg-block"
+                                >
+                                    <h3>
+                                        Market place{' '}
+                                        <b style={{ color: '#F1C40F' }}>B</b>
+                                        <b style={{ color: 'rgb(32 92 152)' }}>A</b>
+                                    </h3>
+                                </Navbar.Brand>
 
-                                </>
-                                :
-                                <>
-                                    {/* <div>
-                                        <Link className="nav-link">
-                                            <div className="text-center"><p style={{ "margin": "0" }}>Crea tu cuenta</p></div>
-                                        </Link>
-                                    </div> */}
-                                    <div>
-                                        <Link to={"/Login"} className="nav-link">
-                                            <div className="text-center"><p style={{ "margin": "0" }}>Ingresar</p></div>
-                                        </Link>
-                                    </div>
-                                </>
-                        }
+                                <div style={{ maxWidth: '560px' }} className="w-100 ms-4 d-none d-lg-block">
+                                    <Form action="#">
+                                        <InputGroup>
+                                            <Form.Control
+                                                type="text"
+                                                value={filtros.text}
+                                                onChange={handleChange}
+                                                placeholder="Buscador.."
+                                            />
 
-                        <div>
-                            <div className="dropdown">
-                                <div className="nav-link  col-2 dropdown-toggle"  data-bs-toggle="dropdown" aria-expanded="false" title="Contra ofertas">
-                                    <i className="bi bi-bell h5"></i>
-                                    <div className="text-center Notificaciones"><p style={{ "marginTop": "-3px", "color": "#fff" }} > {numNoti} </p>
-                                    </div>
-                                    <ul style={{"maxHeight":"375px", "overflowY":"auto" }} className="dropdown-menu ulcarrito" aria-labelledby="dropdownMenuButton1">
-                                        {
-                                        elemntsNoti?.map((data) => {
-                                            if (data.TipoNoti === "ContraOferta") {
-                                            return (
-                                                <CardNoti key={data.id} {...data} EliminarNotiFicacion={EliminarNotiFicacion} setClickProducto={setClickProducto} ComprarProductoNoti={ComprarProductoNoti} />
-                                            );
-                                            } else if (data.TipoNoti === "AceptarOferta") {
-                                            return (
-                                                <CardNotiAceptar key={data.id} {...data} EliminarNotiFicacion={EliminarNotiFicacion} setClickProducto={setClickProducto} ComprarProductoNoti={ComprarProductoNoti} />
-                                            );
-                                            } else if (data.TipoNoti === "Compra") {
-                                            return (
-                                                <CardComprar key={data.id} {...data} EliminarNotiFicacion={EliminarNotiFicacion} setClickProducto={setClickProducto} ComprarProductoNoti={ComprarProductoNoti} />
-                                            );
-                                            } else {
-                                            // Si no coincide con ninguna de las opciones anteriores, puedes mostrar un componente por defecto o simplemente devolver null
-                                            return null;
-                                            }                                       
-                                        })
-                                       }
-                                     
-                                    </ul>
+                                            <Button variant="outline-secondary" type="submit">
+                                                <Search />
+                                            </Button>
+                                        </InputGroup>
+                                    </Form>
                                 </div>
                             </div>
-                        </div>
-                        <div >
-                            <div className="dropdown">
-                                <div className="nav-link  col-2 dropdown-toggle"  data-bs-toggle="dropdown" aria-expanded="false" title="Articulos que te gustaron">
-                                    <i className="bi bi-heart h5"></i>
-                                    <div className="text-center Notificaciones"><p style={{ "marginTop": "-3px", "color": "#fff" }} > {numGustos} </p>
+
+                            <div className="d-flex justify-content-between w-100 d-lg-none">
+                                <Navbar.Brand as={Link} to="/Inicio">
+                                    <h3 style={{ margin: 0 }}>
+                                        Market place{' '}
+                                        <b style={{ color: '#F1C40F' }}>B</b>
+                                        <b style={{ color: 'rgb(32 92 152)' }}>A</b>
+                                    </h3>
+                                </Navbar.Brand>
+
+                                <div className="d-flex align-items-center lh-1">
+                                    <div className="list-inline-item">
+                                        <Button
+                                            variant="link"
+                                            onClick={handleShowNoti}
+                                            className="text-reset position-relative"
+                                        >
+                                            <Bell />
+                                            <Badge
+                                                pill
+                                                bg="success"
+                                                className="position-absolute top-0 start-100 translate-middle"
+                                            >
+                                                {numNoti}
+                                            </Badge>
+                                        </Button>
                                     </div>
-                                    <ul style={{"maxHeight":"375px", "overflowY":"auto" }} className="dropdown-menu ulcarrito" aria-labelledby="dropdownMenuButton1">
-                                       {
-                                        elemntsGustos?.map((data) => (
-                                            <CardGustos key={data.id} {...data} DeleteItemGustos={DeleteItemGustos} setClickProducto={setClickProducto} />
-                                        ))
-                                       }
-                                     
-                                    </ul>
+
+                                    <div className="list-inline-item">
+                                        <Button
+                                            variant="link"
+                                            onClick={handleShowWishlist}
+                                            className="text-reset position-relative"
+                                        >
+                                            <Heart />
+                                            <Badge
+                                                pill
+                                                bg="success"
+                                                className="position-absolute top-0 start-100 translate-middle"
+                                            >
+                                                {numGustos}
+                                            </Badge>
+                                        </Button>
+                                    </div>
+
+                                    <div className="list-inline-item">
+                                        <Button
+                                            variant="link"
+                                            className="text-reset position-relative"
+                                            onClick={handleShowCart}
+                                        >
+                                            <ShoppingBag />
+                                            <Badge
+                                                pill
+                                                bg="success"
+                                                className="position-absolute top-0 start-100 translate-middle"
+                                            >
+                                                {numArticulos}
+                                            </Badge>
+                                        </Button>
+                                    </div>
+
+                                    <div className="list-inline-item">
+                                        {idU ? (
+                                            <ProfileMenu reloadAll={reloadAll} />
+                                        ) : (
+                                            <Button
+                                                variant="link"
+                                                className="text-reset"
+                                                onClick={handleShowUserModal}
+                                            >
+                                                <User />
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </Col>
 
-                        <div>
-                            <Link to={(idU) ? "/Carrito" : "/Login"} title="Carrito de compras" className="nav-link" > <i className="bi bi-cart h5"></i>
-                                <div className="text-center Notificaciones"><p style={{ "marginTop": "-3px", "color": "#fff" }} > {numArticulos} </p></div></Link>
-                        </div>
+                        <Col xxl={3} lg={4} className="d-flex align-items-center">
+                            <div className="list-inline ms-auto d-lg-block d-none">
+                                <div className="list-inline-item me-5">
+                                    <Button
+                                        variant="link"
+                                        onClick={handleShowNoti}
+                                        className="text-reset position-relative"
+                                    >
+                                        <Bell />
+                                        <Badge
+                                            pill
+                                            bg="success"
+                                            className="position-absolute top-0 start-100 translate-middle"
+                                        >
+                                            {numNoti}
+                                        </Badge>
+                                    </Button>
+                                </div>
 
-                        <div style={{ "alignItems": "center" }} className="d-flex">
-                            <div className="dropdown">
-                                <div className=" col-2 dropdown-toggle UserIcon" onClick={() => IngresarLog()} style={{ "backgroundImage": `url(${img})` }} data-bs-toggle="dropdown" aria-expanded="false"></div>
-                                {
-                                    idU ?
-                                        (
-                                            <ul className="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                                                <li><Link to={"/Perfil"} className="dropdown-item" >Editar perfil</Link></li>
-                                                <li><a onClick={onLogout} className="dropdown-item" >Cerrar sesion</a></li>
-                                            </ul>
-                                        ) :
-                                        <>
-                                        </>
-                                }
+                                <div className="list-inline-item me-5">
+                                    <Button
+                                        variant="link"
+                                        onClick={handleShowWishlist}
+                                        className="text-reset position-relative"
+                                    >
+                                        <Heart />
+                                        <Badge
+                                            pill
+                                            bg="success"
+                                            className="position-absolute top-0 start-100 translate-middle"
+                                        >
+                                            {numGustos}
+                                        </Badge>
+                                    </Button>
+                                </div>
+
+                                <div className="list-inline-item me-5">
+                                    <Button
+                                        variant="link"
+                                        className="text-reset position-relative"
+                                        onClick={handleShowCart}
+                                    >
+                                        <ShoppingBag />
+                                        <Badge
+                                            pill
+                                            bg="success"
+                                            className="position-absolute top-0 start-100 translate-middle"
+                                        >
+                                            {numArticulos}
+                                        </Badge>
+                                    </Button>
+                                </div>
+
+                                <div className="list-inline-item">
+                                    {idU ? (
+                                        <ProfileMenu reloadAll={reloadAll} />
+                                    ) : (
+                                        <Button
+                                            variant="link"
+                                            className="text-reset"
+                                            onClick={handleShowUserModal}
+                                        >
+                                            <User />
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
+                        </Col>
+                    </Row>
+                </Container>
+            </header>
 
-                        </div>
-                    </div>
-                </div>
-                <hr style={{ "width": "95%", "margin": "0", "marginLeft": "2.5%" }} />
-               
-            </div>
+            <UserModal
+                show={showUserModal}
+                handleClose={handleCloseUserModal}
+            />
+
+            <CartOffcanvas
+                show={showCart}
+                handleClose={handleCloseCart}
+                elemntsCarrito={elemntsCarrito}
+                idU={idU}
+                ElementsCarrito={ElementsCarrito}
+                NumElementsCarrito={NumElementsCarrito}
+                handleShowQuickViewModal={handleShowQuickViewModal}
+            />
+
+            <WishlistOffcanvas
+                show={showWishlist}
+                handleClose={handleCloseWishlist}
+                elemntsGustos={elemntsGustos}
+                handleShowQuickViewModal={handleShowQuickViewModal}
+                handleAddToCart={handleAddToCart}
+                showAlert={showAlert}
+                DeleteItemGustos={DeleteItemGustos}
+            />
+
+            <NotiOofcanvas
+                show={showNoti}
+                handleClose={handleCloseNoti}
+                elemntsNoti={elemntsNoti}
+                EliminarNotiFicacion={EliminarNotiFicacion}
+                ComprarProductoNoti={ComprarProductoNoti}
+            />
+
+            <Noti
+                notiCarrito={notiCarrito}
+                activeNoti={activeNoti}
+            />
         </>
-    )
-}
+    );
+};
