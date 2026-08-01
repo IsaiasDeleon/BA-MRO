@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import HTTP from '../api/http';
 
-const HTTP = axios.create({
-    baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-});
 
 export const useFetchData = (idU) => {
     const [nombre, setNombre] = useState("");
@@ -34,7 +31,7 @@ export const useFetchData = (idU) => {
                 if (data) {
                     setNombre(data.Nombre);
                     setTelefono(data.telefono);
-                    setPass(data.Password);
+                    setPass('');
                     setDireccion(data.Direccion);
                     setCP(data.CP);
                     setCorreo(data.Correo);

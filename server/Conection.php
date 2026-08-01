@@ -1,23 +1,26 @@
 <?php
-	
-	define('DB_HOST','localhost');
-	define('DB_USER','u602471265_rootBad2');
-	define('DB_PASS','Badger2015$');
-	define('DB_NAME','u602471265_MarketPlace2');
-	# conectare la base de datos
-    $con=@mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-    if(!$con){
-        die("imposible conectarse: ".mysqli_error($con));
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/config/Environment.php';
+
+function conecta(): mysqli
+{
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    $host = env('DB_HOST');
+    $user = env('DB_USER');
+    $password = env('DB_PASS');
+    $database = env('DB_NAME');
+    $port = (int) (env('DB_PORT', '3306') ?? '3306');
+
+    if (!$host || !$user || $password === null || !$database) {
+        throw new RuntimeException('La configuración de la base de datos está incompleta.');
     }
-    if (@mysqli_connect_errno()) {
-        die("Conexión falló: ".mysqli_connect_errno()." : ". mysqli_connect_error());
-    }
-    function conecta(){
-		$con=mysqli_connect("localhost","u602471265_rootBad2","Badger2015$","u602471265_MarketPlace2");
-		if (mysqli_connect_errno()){
-			echo "problemas al conectar la base de datos:".mysqli_connect_error();
-		}
-		return $con;
-	}
-	
-?>
+
+    $connection = new mysqli($host, $user, $password, $database, $port);
+    $connection->set_charset('utf8mb4');
+    return $connection;
+}
+
+$con = conecta();

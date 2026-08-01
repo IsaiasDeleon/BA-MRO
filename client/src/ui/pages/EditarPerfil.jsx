@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import axios from 'axios';
+import HTTP from '../../api/http';
 import {
     Container,
     Row,
@@ -19,10 +19,6 @@ import { useFetchData } from '../../hooks/useFetchData';
 import { Noti } from '../components/Notificaciones';
 import Footer from '../components/footer';
 
-const HTTP = axios.create({
-    baseURL: 'https://badgercore.cloud/MRO/Server/Data.php'
-    // baseURL: "http://localhost/Server/Data.php"
-});
 
 const DEFAULT_USER_IMAGE = 'https://badgercore.cloud/MRO/Server/Images/Ge.jpg';
 const IMAGE_BASE_URL = 'https://badgercore.cloud/MRO/Server/ImagesUser/';

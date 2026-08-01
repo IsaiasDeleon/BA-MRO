@@ -15,9 +15,9 @@ date_default_timezone_set('America/Mexico_City');
 | URL de acceso:
 | https://badgercore.cloud/MRO/Server/admin_empresas.php?key=TU_CLAVE
 */
-$CLAVE_ADMIN = 'Badger2015$';
+$CLAVE_ADMIN = env('ADMIN_ACCESS_KEY', '') ?? '';
 
-if (!isset($_GET['key']) || $_GET['key'] !== $CLAVE_ADMIN) {
+if ($CLAVE_ADMIN === '' || !isset($_GET['key']) || !hash_equals($CLAVE_ADMIN, (string) $_GET['key'])) {
     http_response_code(403);
     echo "Acceso denegado";
     exit;
@@ -30,10 +30,7 @@ function h($value) {
 }
 
 function encriptarPasswordAdminEmpresa($password) {
-    $secretKey = 'Badger2015$';
-    $iv = random_bytes(openssl_cipher_iv_length('aes-256-cbc'));
-    $encrypted = openssl_encrypt($password, 'aes-256-cbc', $secretKey, 0, $iv);
-    return base64_encode($encrypted . '::' . $iv);
+    return password_hash((string) $password, PASSWORD_DEFAULT);
 }
 
 function generarPasswordTemporal($length = 10) {

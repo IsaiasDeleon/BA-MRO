@@ -1,13 +1,10 @@
 import { useContext, useState } from "react";
 import { AuthContext } from "../../auth/AuthContext";
 import { useEffect } from "react";
-import axios from "axios";
+import HTTP from "../../api/http";
 import { Noti } from "../components/Notificaciones";
 const URLServer = "http://192.168.100.18:3020/"
-const HTTP = axios.create({
-    //baseURL: "hhttps://badgercore.cloud/MRO/Server/Data.php"
-    baseURL: "hhttps://badgercore.cloud/MRO/Server/Data.php"
-})
+const SERVER_BASE_URL = process.env.REACT_APP_SERVER_URL || "https://ba-mro.mx/Server";
 export const Producto = ({setIdCard, setIdCard2, clickProducto, setMenu, setClickProducto}) => {
 
     const [imagenes, setImagenes] = useState(`${clickProducto}`);
@@ -61,7 +58,7 @@ export const Producto = ({setIdCard, setIdCard2, clickProducto, setMenu, setClic
         }
     },[clickProducto]);
     function createMail(){
-        fetch(`hhttps://badgercore.cloud/MRO/Server/Correo.php?IP=${clickProducto}&IU=${idU}&Oferta=${valueOferta}`)
+        fetch(`${SERVER_BASE_URL}/Correo.php?IP=${clickProducto}&IU=${idU}&Oferta=${valueOferta}`)
             .then(response => {
                 setNotiCarrito("CorreoEnviado")
                 setActiveNoti(true)
@@ -75,7 +72,6 @@ export const Producto = ({setIdCard, setIdCard2, clickProducto, setMenu, setClic
             });
 
 
-        // window.open(`hhttps://badgercore.cloud/MRO/Server/Correo.php?IP=${clickProducto}&IU=${idU}&Oferta=${valueOferta}`, '_blank');
              
  
     }
@@ -90,12 +86,12 @@ export const Producto = ({setIdCard, setIdCard2, clickProducto, setMenu, setClic
     }
        
     function CreatePDF(){
-        window.open(`hhttps://badgercore.cloud/MRO/Server/PDF.php?IP=${clickProducto}&IU=${idU}`, '_blank');
+        window.open(`${SERVER_BASE_URL}/PDF.php?IP=${clickProducto}&IU=${idU}`, '_blank');
     }
     
     const handleDownload = () => {
         if(datosProducto?.[0]?.PDF){
-            window.open(`hhttps://badgercore.cloud/MRO/Server/PDF/${datosProducto?.[0]?.PDF}`, '_blank');
+            window.open(`${SERVER_BASE_URL}/PDF/${datosProducto?.[0]?.PDF}`, '_blank');
         }
         
         // axios.post(URLServer+'download',{
@@ -122,11 +118,11 @@ export const Producto = ({setIdCard, setIdCard2, clickProducto, setMenu, setClic
                     <div  style={{"display": "flex","flexDirection": "column", "position":"absolute", "zIndex":"1"}}>
                     {
                         arregloImages.map((data) => (
-                            <img src={`hhttps://badgercore.cloud/MRO/Server/Images/${data}`} onClick={(e) => {setImagenes(`${data}`); setOnClickImagen(`${data}`)}} alt="IMGCompra" className={`m-1 imagenesProductos ${`${onClickImagen}` === `${data}` ? "BorderImagenSelect":"" }`}  />
+                            <img src={`${SERVER_BASE_URL}/Images/${data}`} onClick={(e) => {setImagenes(`${data}`); setOnClickImagen(`${data}`)}} alt="IMGCompra" className={`m-1 imagenesProductos ${`${onClickImagen}` === `${data}` ? "BorderImagenSelect":"" }`}  />
                         ))
                     }
                     </div>
-                    <img src={`hhttps://badgercore.cloud/MRO/Server/Images/${imagenes}`} alt="IMGCompra" className="ProductoImg" />
+                    <img src={`${SERVER_BASE_URL}/Images/${imagenes}`} alt="IMGCompra" className="ProductoImg" />
                 </div>
                 <div className="mt-2">
                     <h4>{datosProducto?.[0]?.descripcion}</h4>

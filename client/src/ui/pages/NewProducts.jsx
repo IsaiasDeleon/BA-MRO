@@ -3,16 +3,12 @@ import { Container, Row, Col, Card, Form, Button, Alert, Spinner, Badge } from '
 import { Link } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { Trash } from 'react-feather';
-import axios from 'axios';
+import HTTP from '../../api/http';
 import { AuthContext } from "../../auth/AuthContext";
 import { Noti } from "../components/Notificaciones";
 import * as yup from 'yup';
 import { useFormik } from 'formik';
 
-const HTTP = axios.create({
-  baseURL: "https://badgercore.cloud/MRO/Server/Data.php",
-  timeout: 90000
-});
 
 
 const normalizeCategoryText = (value = '') => {

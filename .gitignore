@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+client/node_modules/
+client/build/
+client/.env.local
+*.log
+

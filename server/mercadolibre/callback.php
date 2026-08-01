@@ -3,13 +3,20 @@
 
 date_default_timezone_set('America/Mexico_City');
 
+require_once dirname(__DIR__) . '/config/Environment.php';
+
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
-$client_id = '874407524769059';
-$client_secret = 'Wakf8uV9Sz2xr2GwhySAsS0ymaf4AJ3l';
-$redirect_uri = 'https://ba-mro.mx/Server/mercadolibre/callback.php';
+$client_id = env('MELI_CLIENT_ID', '') ?? '';
+$client_secret = env('MELI_CLIENT_SECRET', '') ?? '';
+$redirect_uri = env('MELI_REDIRECT_URI', '') ?? '';
+
+if ($client_id === '' || $client_secret === '' || $redirect_uri === '') {
+    http_response_code(500);
+    exit('Configuración de Mercado Libre incompleta.');
+}
 
 if (!isset($_GET['code']) || trim($_GET['code']) === '') {
     echo "<h3>No llegó el código de Mercado Libre</h3>";

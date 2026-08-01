@@ -3,11 +3,8 @@ import { Offcanvas, Button, ListGroup, Modal, Alert, Badge, Spinner } from 'reac
 import CartItem from './CartItem';
 import { useNavigate } from 'react-router';
 import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
-import axios from 'axios';
+import HTTP from '../../api/http';
 
-const HTTP = axios.create({
-    baseURL: 'https://badgercore.cloud/MRO/Server/Data.php'
-});
 
 const PAYPAL_CLIENT_ID =
     'AUQ-HLaYkpifs1IJdRKZDY5ueRm0aVYUR_BomYGfeGOH2t7GWAUYJcsIAPvwYVth4C8gluhxu3A2ZctG';

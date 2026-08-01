@@ -1,4 +1,4 @@
-import axios from 'axios';
+import HTTP from '../../api/http';
 import React, { useContext, useEffect, useState } from 'react';
 import { Container, Row, Col, Card, Button, Badge, Modal, Table, Alert, Form } from 'react-bootstrap';
 import { ShoppingCart, Heart, CreditCard, File, X, ZoomIn, Maximize2, Tag, Package, CheckCircle } from 'react-feather';
@@ -9,9 +9,6 @@ import { useNavigate, useLocation } from 'react-router';
 import { Noti } from '../components/Notificaciones';
 import Footer from '../components/footer';
 
-const HTTP = axios.create({
-  baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-});
 
 const IMAGE_BASE_URL = 'https://badgercore.cloud/MRO/Server/Images/';
 const PDF_BASE_URL = 'https://badgercore.cloud/MRO/Server/PDF/';

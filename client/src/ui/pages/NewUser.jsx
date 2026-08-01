@@ -2,11 +2,8 @@ import React, { useContext, useEffect, useState } from 'react';
 import { Container, Row, Col, Button, Form, Table, Modal, Alert, Spinner } from 'react-bootstrap';
 import { Eye, EyeOff, Edit } from 'react-feather';
 import { AuthContext } from '../../auth/AuthContext';
-import axios from "axios";
+import HTTP from "../../api/http";
 
-const HTTP = axios.create({
-  baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-});
 
 const NewUser = () => {
   const { user } = useContext(AuthContext);
@@ -53,7 +50,7 @@ const NewUser = () => {
     setSelectedUser({
       Nombre: usuario.Nombre || '',
       Correo: usuario.Correo || '',
-      Password: usuario.Password || '',
+      Password: '',
       tipoUser: usuario.tipoUser || '2',
       Estatus: usuario.Estatus || '1',
       id: usuario.id || null,
@@ -91,7 +88,7 @@ const NewUser = () => {
       return false;
     }
 
-    if (!selectedUser?.Password?.trim()) {
+    if (!isEditing && !selectedUser?.Password?.trim()) {
       setAlerta({
         tipo: 'danger',
         mensaje: 'Ingresa la contraseña del usuario.'
@@ -238,7 +235,7 @@ const NewUser = () => {
                     <td>{usuario.Correo}</td>
                     <td>
                       <span>
-                        {showPassword[usuario.id] ? usuario.Password : "********"}
+                        {showPassword[usuario.id] ? "No disponible" : "Protegida"}
                       </span>
 
                       <Button
@@ -319,13 +316,13 @@ const NewUser = () => {
               </Form.Group>
 
               <Form.Group controlId="formPassword" className="mt-3">
-                <Form.Label>Password:</Form.Label>
+                <Form.Label>Nueva contraseña {isEditing ? '(opcional)' : ''}:</Form.Label>
                 <Form.Control
                   type="password"
                   name="Password"
                   value={selectedUser?.Password || ''}
                   onChange={handleChange}
-                  placeholder="Contraseña"
+                  placeholder={isEditing ? "Dejar en blanco para conservarla" : "Contraseña"}
                 />
               </Form.Group>
 

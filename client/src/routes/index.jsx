@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { Head } from "../ui/components/Head";
 import { Inicio } from "../ui/pages";
 import { AuthContext } from "../auth/AuthContext";
-import axios from "axios";
+import HTTP from "../api/http";
 import { Noti } from "../ui/components/Notificaciones";
 import { EditarPerfil } from "../ui/pages/EditarPerfil";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
@@ -16,9 +16,6 @@ import { Productos } from "../ui/pages/Productos";
 import NewUser from "../ui/pages/NewUser";
 
 
-const HTTP = axios.create({
-    baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-});
 
 export const AppRoute = () => { 
     const navigate = useNavigate();
