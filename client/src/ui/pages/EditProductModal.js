@@ -11,15 +11,11 @@ import {
   Info,
   XCircle
 } from 'react-feather';
-import axios from 'axios';
+import HTTP from '../../api/http';
 import * as yup from 'yup';
 import { useFormik } from 'formik';
 import { Noti } from "../components/Notificaciones";
 
-const HTTP = axios.create({
-  baseURL: "https://badgercore.cloud/MRO/Server/Data.php",
-  timeout: 90000
-});
 
 const normalizeCategoryText = (value = '') => {
   return String(value)

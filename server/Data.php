@@ -1,14 +1,18 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
-    //Get conection
-    require_once "./Conection.php";
+
+require_once __DIR__ . '/config/Security.php';
+require_once __DIR__ . '/Conection.php';
+require_once __DIR__ . '/services/PasswordService.php';
+require_once __DIR__ . '/repositories/CommerceRepository.php';
+
+configureSecurityHeaders();
+configureCors();
+startSecureSession();
     //Obtenemos los datos del URL
 $metodo = $_SERVER["REQUEST_METHOD"];
 
 if ($metodo === 'OPTIONS') {
-    http_response_code(200);
+    http_response_code(204);
     exit;
 }
 
@@ -37,6 +41,16 @@ $datos = json_decode(file_get_contents("php://input"));
 		case 'POST':
 		    
 			switch ($ruta) {
+			    case 'Session':
+			        jsonResponse(['ok' => true, 'user' => currentUser()]);
+			    case 'Logout':
+			        $_SESSION = [];
+			        if (ini_get('session.use_cookies')) {
+			            $params = session_get_cookie_params();
+			            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'] ?? '', $params['secure'], $params['httponly']);
+			        }
+			        session_destroy();
+			        jsonResponse(['ok' => true]);
 			    case 'getCat':
 				    $Resultado = GetCategorias();
 				    echo $Resultado;
@@ -60,17 +74,17 @@ $datos = json_decode(file_get_contents("php://input"));
 				    echo $Loguear;
 					break;
 				case 'GetNumGustos':
-				    $idU = $datos->id;
+				    $idU = requireUserId($datos->id ?? null);
 					$Gustos = ElementsToGustos($idU);
 					echo $Gustos;
 					break;
 				case 'GetNumCarrito':
-				    $idU = $datos->id;
+				    $idU = requireUserId($datos->id ?? null);
 				    $Carrito = ElementsToCar($idU);
 				    echo $Carrito;
 				    break;
 				case  'GetElementsGustos':
-				    $idU = $datos->id;
+				    $idU = requireUserId($datos->id ?? null);
 				    $ElementsGustos = GetElementsGustos($idU);
 				    echo $ElementsGustos;
 				    break;
@@ -84,31 +98,35 @@ $datos = json_decode(file_get_contents("php://input"));
 				    echo $Resultado;
 					break;
 				case 'readCarrito':
-				    $idU = $datos->idU;
+				    $idU = requireUserId($datos->idU ?? null);
 				    $Resultado = readCarrito($idU);
 				    break;
 				case 'deleteItem':
 				    $idP = $datos->id;
-				    $idU = $datos->idU;
+				    $idU = requireUserId($datos->idU ?? null);
 				    $Resultado = deleteItem($idU,$idP);
 				    echo $Resultado;
 				    break;
 				case 'Images':
+				    requireCompanyUser();
 				    $data = $_FILES['file'];
 				    $Resultado = saveImages($data);
 				     echo $Resultado;
 				    break;
 		        case 'ImagesUser':
+				    requireAuthenticatedUser();
 				    $data = $_FILES['file'];
 				    $Resultado = saveImagesUser($data);
 				     echo $Resultado;
 				    break;
 				case "updatePro":
+				    requireCompanyUser();
 				    $data=$_FILES['file'];
 				    $Resultado = savePDF($data);
 				    echo $Resultado;
 				    break;
 				case "InsertarProducto":
+				    $companyUser = requireCompanyUser();
 
                     $Categoria = $datos->Categoria ?? '';
                     $Estado = $datos->Estado ?? '1';
@@ -116,7 +134,7 @@ $datos = json_decode(file_get_contents("php://input"));
                     $Oferta = $datos->Oferta ?? 0;
                     $Stock = $datos->Stock ?? 0;
                     $descripcion = $datos->descripcion ?? '';
-                    $empresa = $datos->empresa ?? '';
+                    $empresa = (int) $companyUser['Empresa'];
                     $estrellas = $datos->estrellas ?? 5;
                     $img = $datos->img ?? [];
                     $monto = $datos->monto ?? 0;
@@ -169,33 +187,40 @@ $datos = json_decode(file_get_contents("php://input"));
                     echo $Resultado;
                     break;
 				case "DataExcel":
-				    $Resultado= DataExcel($datos);
+				    $companyUser = requireCompanyUser();
+				    $Resultado= DataExcel($datos, (int) $companyUser['Empresa']);
 				    echo $Resultado;
 				    break;
 				case "getMyProducts":
-				    $idU = $datos->idU;
+				    $companyUser = requireCompanyUser();
+				    $idU = (int) $companyUser['Empresa'];
 				    $Resultado = getMyProducts($idU);
 				    echo $Resultado;
 				    break;
 				case "deleteImagen":
+				    $companyUser = requireCompanyUser();
 				    $img = $datos->img;
 				    $idA = $datos->id;
+				    requireOwnedProduct((int) $idA, (int) $companyUser['Empresa']);
 				    $Resultado = deleteImagen($img, $idA);
 				    echo $Resultado;
 				    break;
 				case "UpdateImagesA":
+				    $companyUser = requireCompanyUser();
 				    $img = $datos->NameImg;
 				    $idA = $datos->idA;
+				    requireOwnedProduct((int) $idA, (int) $companyUser['Empresa']);
 				    $Resultado = UpdateImagesA($img, $idA);
 				    echo $Resultado;
 				    break;
 		    	case "UpdateImagesUser":
 				    $img = $datos->NameImg;
-				    $idU = $datos->idU;
+				    $idU = requireUserId($datos->idU ?? null);
 				    $Resultado = UpdateImagesUser($img, $idU);
 				    echo $Resultado;
 				    break;
 				case 'buscarCategoriasMeli':
+                    requireCompanyUser();
                     require_once './MercadoLibreService.php';
                 
                     $input = json_decode(file_get_contents("php://input"), true);
@@ -206,7 +231,9 @@ $datos = json_decode(file_get_contents("php://input"));
                     echo json_encode($data, JSON_UNESCAPED_UNICODE);
                     break;
                 case "accionMercadoLibreProducto":
+                    $companyUser = requireCompanyUser();
                     $idProducto = intval($datos->idProducto ?? 0);
+                    requireOwnedProduct($idProducto, (int) $companyUser['Empresa']);
                     $accion = trim($datos->accion ?? '');
                 
                     require_once './MercadoLibreService.php';
@@ -216,6 +243,7 @@ $datos = json_decode(file_get_contents("php://input"));
                     echo json_encode($data, JSON_UNESCAPED_UNICODE);
                     break;
 			    case "updateProducto":
+    $companyUser = requireCompanyUser();
     $Categoria = $datos->Categoria;
     $Estado = $datos->Estado;
     $Estatus = $datos->Estatus;
@@ -223,6 +251,7 @@ $datos = json_decode(file_get_contents("php://input"));
     $Stock = $datos->Stock;
     $descripcion = $datos->descripcion;
     $id = $datos->id;
+    requireOwnedProduct((int) $id, (int) $companyUser['Empresa']);
     $monto = $datos->monto;
     $montoOferta = $datos->montoOferta;
     $nombre = $datos->nombre;
@@ -261,7 +290,8 @@ $datos = json_decode(file_get_contents("php://input"));
     echo $Resultado;
     break;
 		        case "updateProductos":
-		            $Resultado= updateProductos($datos);
+		            $companyUser = requireCompanyUser();
+		            $Resultado= updateProductos($datos, (int) $companyUser['Empresa']);
 			        echo $Resultado;
 		            break;
 	            case "Registrar":
@@ -272,54 +302,52 @@ $datos = json_decode(file_get_contents("php://input"));
 	                echo $Resultado;
 	                break;
                  case "RegistrarGoogle":
-	                $nombre = $datos->nombre;
-	                $correo = $datos->correo;
-	                $IMG = $datos->IMG;
-	                $Resultado = RegistrarGoogle($nombre,$correo,$IMG);
+	                $token = $datos->token ?? '';
+	                $Resultado = RegistrarGoogle($token);
 	                echo $Resultado;
 	                break;
 	            case "gustos":
-	               $idU = $datos->idU;
+	               $idU = requireUserId($datos->idU ?? null);
 	               $Nume = $datos->Num;
 	               $Resultado = gustos($idU,$Nume);
 	               echo $Resultado;
 	               break;
 	           case "carrito":
-	               $idU = $datos->idU;
+	               $idU = requireUserId($datos->idU ?? null);
 	               $Nume = $datos->Num;
 	               $Resultado = carrito($idU,$Nume);
 	               echo $Resultado;
 	               break;
 	           case "deleteItemGustos":
-	                $idU = $datos->idU;
+	                $idU = requireUserId($datos->idU ?? null);
 	                $iden = $datos->id;
 	                $Resultado = deleteItemGustos($idU,$iden);
 	                echo $Resultado;
 	               break;
                case 'GetNumNoti':
-    			    $idU = $datos->id;
+			    $idU = requireUserId($datos->id ?? null);
     				$Gustos = ElementsToNoti($idU);
     				echo $Gustos;
     				break;
 			   case 'GetElementsNoti':
-				    $idU = $datos->id;
+				    $idU = requireUserId($datos->id ?? null);
 				    $ElementsNoti = GetElementsNoti($idU);
 				    echo $ElementsNoti;
 				    break;
                 case "EliminarNotiFicacion":
-	                $idU = $datos->idU;
+	                $idU = requireUserId($datos->idU ?? null);
 	                $iden = $datos->id;
 	                $Resultado = EliminarNotiFicacion($idU,$iden);
 	                echo $Resultado;
 	                break; 
                 case "ComprarPoductoNoti":
-                    $idU = $datos->idU;
+                    $idU = requireUserId($datos->idU ?? null);
 	                $iden = $datos->id;
 	                $Resultado = ComprarPoductoNoti($idU,$iden);
 	                echo $Resultado;
 	                break;
                 case "getDatosGenerales":
-	                $idU = $datos->IdUsuario;
+	                $idU = requireUserId($datos->IdUsuario ?? null);
 	                $Resultado = getDatosGenerales($idU);
 	                echo $Resultado;
 	                break;
@@ -343,7 +371,7 @@ $datos = json_decode(file_get_contents("php://input"));
 	               echo $Resultado;
 	               break;
 	           case "SaveDetailsUser":
-	               $idU = $datos->idU;
+	               $idU = requireUserId($datos->idU ?? null);
 	               $Nombre = $datos->Nombre;
 	               $Telefono = $datos->Telefono;
 	               $Password = $datos->Password;
@@ -362,50 +390,54 @@ $datos = json_decode(file_get_contents("php://input"));
 	           case "saveUbicacion":
 	               $latitude = $datos->latitude;
 	               $longitude = $datos->longitude;
-	               $idU = $datos->idU;
+	               $idU = requireUserId($datos->idU ?? null);
 	               $Resultado = saveUbicacion($idU,$latitude,$longitude);
 	               echo $Resultado;
 	               break;
                 case "getDatosGenerales2":
-	                $idU = $datos->IdUsuario;
+	                $idU = requireUserId($datos->IdUsuario ?? null);
 	                $Resultado = getDatosGenerales2($idU);
 	                echo $Resultado;
 	                break;
                  case "getCompras":
-                    $idU = $datos->idUsuario;
+                    $idU = requireUserId($datos->idUsuario ?? null);
                     $Resultado = getCompras($idU);
                     echo $Resultado;
                     break;
-                 case "getDatosGenerales2Facturacion":
-                    $idU = $datos->IdUsuario;
+                case "getDatosGenerales2Facturacion":
+                    $idU = requireUserId($datos->IdUsuario ?? null);
                     $Resultado = getDatosGenerales2Facturacion($idU);
                     echo $Resultado;
                     break;
                 case "head2misproductos":
-                    $idU = $datos->idU;
+                    $companyUser = requireCompanyUser();
+                    $idU = (int) $companyUser['Empresa'];
                     $BusIden = $datos->BusIden;
                     $Resultado = head2misproductos($idU,$BusIden);
                     break;
                 case "GetUserByProveedor":
-                    $idEmpresa = $datos->Empresa;
+                    $companyUser = requireCompanyUser();
+                    $idEmpresa = (int) $companyUser['Empresa'];
                     $Resultado = GetUserByProveedor($idEmpresa);
                     echo $Resultado;
                     break;
                 case "EditUserByProveedor":
+                    $companyUser = requireCompanyUser();
                     $Nombre = $datos->Nombre;
                     $Password = $datos->Password;
                     $UserType = $datos->TipoUser;
                     $Estatus = $datos->Estatus;
                     $id = $datos->id;
-                    $Resultado = EditUserByProveedor($Nombre, $Password, $UserType, $Estatus, $id);
+                    $Resultado = EditUserByProveedor($Nombre, $Password, $UserType, $Estatus, $id, (int) $companyUser['Empresa']);
                     echo $Resultado;
                     break;
                 case "NewUserByProveedor":
+                    $companyUser = requireCompanyUser();
                     $Nombre = $datos->Nombre;
                     $Password = $datos->Password;
                     $UserType = $datos->TipoUser;
                     $Correo = $datos->Correo;
-                    $id = $datos->idEmpresa;
+                    $id = (int) $companyUser['Empresa'];
                     $Resultado = NewUserByProveedor($Nombre, $Password, $UserType, $Correo, $id);
                     echo $Resultado;
                     break;
@@ -418,7 +450,7 @@ $datos = json_decode(file_get_contents("php://input"));
                     echo $Resultado;
                     break;
                 case "SolicitarVendedor":
-                    $idU = intval($datos->idU ?? 0);
+                    $idU = requireUserId($datos->idU ?? null);
                     $nombre = $datos->nombre ?? '';
                     $correoUsuario = $datos->correoUsuario ?? '';
                     $empresa = $datos->empresa ?? '';
@@ -465,6 +497,20 @@ $datos = json_decode(file_get_contents("php://input"));
 	}
 	
 	//FUNCIONES
+
+function requireOwnedProduct(int $productId, int $companyId): void {
+    if ($productId <= 0 || $companyId <= 0) {
+        jsonResponse(['ok' => false, 'message' => 'Producto inválido'], 422);
+    }
+
+    $conn = conecta();
+    $stmt = $conn->prepare('SELECT id FROM articulos WHERE id = ? AND empresa = ? LIMIT 1');
+    $stmt->bind_param('ii', $productId, $companyId);
+    $stmt->execute();
+    if ($stmt->get_result()->fetch_assoc() === null) {
+        jsonResponse(['ok' => false, 'message' => 'Producto no encontrado o sin permisos'], 404);
+    }
+}
 
     function getNombreEmpresaById($idEmpresa) {
     $conn = conecta();
@@ -576,41 +622,54 @@ $datos = json_decode(file_get_contents("php://input"));
     
 
     
- function desencriptarPassword($encryptedPassword) {
-    $secretKey = 'Badger2015$'; // Clave secreta (asegúrate de usar la misma clave que en la función de encriptación)
-    list($encryptedData, $iv) = explode('::', base64_decode($encryptedPassword), 2);
-    return openssl_decrypt($encryptedData, 'aes-256-cbc', $secretKey, 0, $iv);
-}
-    function Loguear($user, $pass){
-         $con = conecta();
-            $query = mysqli_query($con, "SELECT id, Nombre, img, tipoUser, password, Empresa FROM usuarios WHERE Correo = '$user'");
-            $row = mysqli_fetch_assoc($query);
-            
-            if ($row) {
-                
-                $hashedPassword = $row['password'];
-               
-                if (desencriptarPassword($hashedPassword) === $pass) {
-                   $userData = array(
-                        'id' => $row['id'],
-                        'Nombre' => $row['Nombre'],
-                        'img' => $row['img'],
-                        'tipoUser' => $row['tipoUser'],
-                        'Empresa' => $row['Empresa']
-                    );
-                    echo json_encode($userData);
-                } else {
-                 
-                }
-            } else {
-          
-            }
-            
-        
+function Loguear($user, $pass){
+    $conn = conecta();
+    $email = trim((string) $user);
+    $password = (string) $pass;
+
+    $stmt = $conn->prepare(
+        "SELECT id, Nombre, img, tipoUser, Password, Empresa, Estatus
+         FROM usuarios
+         WHERE Correo = ?
+         LIMIT 1"
+    );
+    $stmt->bind_param('s', $email);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+
+    if (!$row || $row['Estatus'] !== '1' || !verifyStoredPassword($password, (string) $row['Password'])) {
+        http_response_code(401);
+        echo json_encode(['ok' => false, 'message' => 'Credenciales inválidas']);
+        return;
     }
+
+    if (password_needs_rehash((string) $row['Password'], PASSWORD_DEFAULT)) {
+        $newHash = hashPassword($password);
+        $update = $conn->prepare('UPDATE usuarios SET Password = ? WHERE id = ?');
+        $update->bind_param('si', $newHash, $row['id']);
+        $update->execute();
+    }
+
+    $userData = [
+        'id' => (int) $row['id'],
+        'Nombre' => $row['Nombre'],
+        'img' => $row['img'],
+        'tipoUser' => $row['tipoUser'],
+        'Empresa' => $row['Empresa'] === null ? null : (int) $row['Empresa'],
+    ];
+
+    session_regenerate_id(true);
+    $_SESSION['user'] = $userData;
+    echo json_encode($userData, JSON_UNESCAPED_UNICODE);
+}
    function ElementsToGustos($idU){
     $conn = conecta();
     $idU = intval($idU);
+
+    if (normalizedCommerceAvailable($conn)) {
+        echo countCommerceItems($conn, 'wishlist', $idU);
+        return;
+    }
 
     $query = mysqli_query($conn, "SELECT IdArticulos FROM gustosarticulos WHERE idUsuario = $idU");
 
@@ -648,6 +707,11 @@ function ElementsToCar($idU){
     $conn = conecta();
     $idU = intval($idU);
 
+    if (normalizedCommerceAvailable($conn)) {
+        echo countCommerceItems($conn, 'cart', $idU);
+        return;
+    }
+
     $query = mysqli_query($conn, "SELECT IdArticulos FROM carrito WHERE idUsuario = $idU");
 
     $ids = [];
@@ -683,6 +747,11 @@ function ElementsToCar($idU){
     function GetElementsGustos($idU){
     $conn = conecta();
     $idU = intval($idU);
+
+    if (normalizedCommerceAvailable($conn)) {
+        echo json_encode(fetchCommerceProducts($conn, 'wishlist', $idU), JSON_UNESCAPED_UNICODE);
+        return;
+    }
 
     $query = mysqli_query($conn, "SELECT IdArticulos FROM gustosarticulos WHERE idUsuario = $idU");
 
@@ -729,6 +798,11 @@ function ElementsToCar($idU){
     $conn = conecta();
     $idU = intval($idU);
 
+    if (normalizedCommerceAvailable($conn)) {
+        echo json_encode(fetchCommerceProducts($conn, 'cart', $idU), JSON_UNESCAPED_UNICODE);
+        return;
+    }
+
     $query = mysqli_query($conn, "SELECT IdArticulos FROM carrito WHERE idUsuario = $idU");
 
     $result = [];
@@ -766,6 +840,11 @@ function ElementsToCar($idU){
 }
 function deleteItem($idU, $idP) {
     $conn = conecta();
+
+    if (normalizedCommerceAvailable($conn)) {
+        echo removeCommerceItem($conn, 'cart', (int) $idU, (int) $idP) ? 'Eliminado' : 'NoEncontrado';
+        return;
+    }
 
     // Evitar la inyección de SQL utilizando consultas preparadas
     $sql = "SELECT IdArticulos FROM carrito WHERE idUsuario = ?";
@@ -810,6 +889,19 @@ function deleteItem($idU, $idP) {
             "message" => "No se recibió la imagen correctamente.",
             "error_code" => $data['error'] ?? null
         ], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+
+    if (($data['size'] ?? 0) <= 0 || $data['size'] > 5 * 1024 * 1024) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => 'La imagen supera el límite de 5 MB.']);
+        return;
+    }
+
+    $detectedMime = (new finfo(FILEINFO_MIME_TYPE))->file($data['tmp_name']);
+    if (!in_array($detectedMime, ['image/jpeg', 'image/png'], true)) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => 'El contenido del archivo no es una imagen válida.']);
         return;
     }
 
@@ -922,23 +1014,36 @@ function deleteItem($idU, $idP) {
     ], JSON_UNESCAPED_UNICODE);
 }
     function savePDF($data){
-        $input = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        $strength = 20;
-       
-            $input_length = strlen($input);
-            $random_string = '';
-            for($z = 0; $z < $strength; $z++) {
-                $random_character = $input[mt_rand(0, $input_length - 1)];
-                $random_string .= $random_character;
-                if($z == 19){
-                    $name = $random_string . ".pdf";
-                    if (move_uploaded_file($data['tmp_name'], 'PDF/' . $name)) {
-                        echo $name;
-                    } 
-                }
-            }
-            
-        
+        if (!isset($data['tmp_name']) || ($data['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            http_response_code(422);
+            echo 'PDFInvalido';
+            return;
+        }
+        if (($data['size'] ?? 0) <= 0 || $data['size'] > 10 * 1024 * 1024) {
+            http_response_code(422);
+            echo 'PDFDemasiadoGrande';
+            return;
+        }
+
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($data['tmp_name']);
+        $signature = file_get_contents($data['tmp_name'], false, null, 0, 5);
+        if ($mime !== 'application/pdf' || $signature !== '%PDF-') {
+            http_response_code(422);
+            echo 'PDFInvalido';
+            return;
+        }
+
+        $directory = __DIR__ . '/PDF';
+        if (!is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+        $name = bin2hex(random_bytes(16)) . '.pdf';
+        if (!move_uploaded_file($data['tmp_name'], $directory . '/' . $name)) {
+            http_response_code(500);
+            echo 'ErrorGuardandoPDF';
+            return;
+        }
+        echo $name;
     }
 function limpiarTextoParaCodigo($texto) {
     $texto = trim((string)$texto);
@@ -1099,8 +1204,10 @@ $categoriaOriginal = trim((string)$Categoria);
         ], JSON_UNESCAPED_UNICODE);
     }
 
-    $sqlEmpresa = "SELECT id, nombre FROM empresas WHERE id = $idEmpresa LIMIT 1";
-    $queryEmpresa = mysqli_query($con, $sqlEmpresa);
+    $empresaStmt = $con->prepare('SELECT id, nombre FROM empresas WHERE id = ? LIMIT 1');
+    $empresaStmt->bind_param('i', $idEmpresa);
+    $empresaStmt->execute();
+    $queryEmpresa = $empresaStmt->get_result();
 
     if (!$queryEmpresa || mysqli_num_rows($queryEmpresa) === 0) {
         return json_encode([
@@ -1114,40 +1221,13 @@ $categoriaOriginal = trim((string)$Categoria);
     $empresaNombre = $rowEmpresa['nombre'] ?? '';
 
     try {
-        $imgs = mysqli_real_escape_string($con, $imgs);
-        $nombre = mysqli_real_escape_string($con, $nombre);
-        $descripcion = mysqli_real_escape_string($con, $descripcion);
-        $Categoria = mysqli_real_escape_string($con, $Categoria);
-        $Estatus = mysqli_real_escape_string($con, $Estatus);
-        $Estado = mysqli_real_escape_string($con, $Estado);
-        $numParte = mysqli_real_escape_string($con, $numParte);
-        $marca = mysqli_real_escape_string($con, $marca);
-        $codigo = mysqli_real_escape_string($con, $codigo);
-        $peso = mysqli_real_escape_string($con, $peso);
-        $TiempoEn = mysqli_real_escape_string($con, $TiempoEn);
-        $TiempoEnAg = mysqli_real_escape_string($con, $TiempoEnAg);
-        $PDF = mysqli_real_escape_string($con, $PDF);
-        $almacen = mysqli_real_escape_string($con, $almacen);
-        $almacenUbi = mysqli_real_escape_string($con, $almacenUbi);
-        $meliCategoryId = mysqli_real_escape_string($con, $meliCategoryId);
-        $meliCategoryName = mysqli_real_escape_string($con, $meliCategoryName);
-        $meliListingTypeId = mysqli_real_escape_string($con, $meliListingTypeId);
-
         $publicarMeli = intval($publicarMeli);
-
-        $sqlValidacion = "
-    SELECT id
-    FROM articulos
-    WHERE empresa = $idEmpresa
-      AND Estado = '$Estado'
-      AND (
-            UPPER(CodigoProveedor) = UPPER('$codigo')
-            OR UPPER(numParte) = UPPER('$numParte')
-          )
-    LIMIT 1
-";
-
-        $queryValidacion = mysqli_query($con, $sqlValidacion);
+        $validationStmt = $con->prepare(
+            'SELECT id FROM articulos WHERE empresa = ? AND Estado = ? AND (UPPER(CodigoProveedor) = UPPER(?) OR UPPER(numParte) = UPPER(?)) LIMIT 1'
+        );
+        $validationStmt->bind_param('isss', $idEmpresa, $Estado, $codigo, $numParte);
+        $validationStmt->execute();
+        $queryValidacion = $validationStmt->get_result();
 
         if (!$queryValidacion) {
             return json_encode([
@@ -1165,82 +1245,35 @@ $categoriaOriginal = trim((string)$Categoria);
             ], JSON_UNESCAPED_UNICODE);
         }
 
-        $meliStatusSql = $publicarMeli === 1 ? "'pendiente'" : "NULL";
-        $meliCategorySql = $publicarMeli === 1 && $meliCategoryId !== '' ? "'$meliCategoryId'" : "NULL";
-        $meliCategoryNameSql = $publicarMeli === 1 && $meliCategoryName !== '' ? "'$meliCategoryName'" : "NULL";
-        $meliListingSql = $publicarMeli === 1 && $meliListingTypeId !== '' ? "'$meliListingTypeId'" : "NULL";
-$identificadorTemporal = 'TMP-' . bin2hex(random_bytes(10));
-$identificadorTemporal = mysqli_real_escape_string($con, $identificadorTemporal);
-        $sql = "
-            INSERT INTO articulos (
-                identificadorA,
-                img,
-                empresa,
-                nombre,
-                descripcion,
-                estrellas,
-                monto,
-                montoOferta,
-                Categoria,
-                Stock,
-                Estatus,
-                Fecha,
-                Estado,
-                Oferta,
-                numParte,
-                Marca,
-                CodigoProveedor,
-                Peso,
-                TempodeEntrega,
-                TempoDdeEntregaAgotado,
-                PDF,
-                almacen,
-                ubiAlma,
-                meli_item_id,
-                meli_status,
-                meli_category_id,
-                meli_category_name,
-                meli_listing_type_id
-            ) VALUES (
-                '$identificadorTemporal',
-                '$imgs',
-                $idEmpresa,
-                '$nombre',
-                '$descripcion',
-                " . intval($estrellas) . ",
-                " . floatval($monto) . ",
-                " . floatval($montoOferta) . ",
-                '$Categoria',
-                " . intval($Stock) . ",
-                '$Estatus',
-                CURDATE(),
-                '$Estado',
-                " . intval($Oferta) . ",
-                '$numParte',
-                '$marca',
-                '$codigo',
-                '$peso',
-                '$TiempoEn',
-                '$TiempoEnAg',
-                '$PDF',
-                '$almacen',
-                '$almacenUbi',
-                NULL,
-                $meliStatusSql,
-                $meliCategorySql,
-                $meliCategoryNameSql,
-                $meliListingSql
-            )
-        ";
+        $meliStatus = $publicarMeli === 1 ? 'pendiente' : null;
+        $meliCategoryId = $publicarMeli === 1 && $meliCategoryId !== '' ? $meliCategoryId : null;
+        $meliCategoryName = $publicarMeli === 1 && $meliCategoryName !== '' ? $meliCategoryName : null;
+        $meliListingTypeId = $publicarMeli === 1 && $meliListingTypeId !== '' ? $meliListingTypeId : null;
+        $identificadorTemporal = 'TMP-' . bin2hex(random_bytes(10));
+        $estrellas = (int)$estrellas;
+        $monto = (float)$monto;
+        $montoOferta = (float)$montoOferta;
+        $Stock = (int)$Stock;
+        $Oferta = (int)$Oferta;
 
-        $query = mysqli_query($con, $sql);
+        $insertStmt = $con->prepare(
+            'INSERT INTO articulos (identificadorA, img, empresa, nombre, descripcion, estrellas, monto, montoOferta, Categoria, Stock, Estatus, Fecha, Estado, Oferta, numParte, Marca, CodigoProveedor, Peso, TempodeEntrega, TempoDdeEntregaAgotado, PDF, almacen, ubiAlma, meli_item_id, meli_status, meli_category_id, meli_category_name, meli_listing_type_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)'
+        );
+        $insertStmt->bind_param(
+            'ssissiddsississsssssssssss',
+            $identificadorTemporal, $imgs, $idEmpresa, $nombre, $descripcion,
+            $estrellas, $monto, $montoOferta, $Categoria, $Stock, $Estatus,
+            $Estado, $Oferta, $numParte, $marca, $codigo, $peso, $TiempoEn,
+            $TiempoEnAg, $PDF, $almacen, $almacenUbi, $meliStatus,
+            $meliCategoryId, $meliCategoryName, $meliListingTypeId
+        );
+        $query = $insertStmt->execute();
 
         if (!$query) {
             return json_encode([
                 "ok" => false,
                 "status" => "ErrorInsertar",
-                "message" => mysqli_error($con),
-                "sql" => $sql
+                "message" => $insertStmt->error
             ], JSON_UNESCAPED_UNICODE);
         }
 
@@ -1372,7 +1405,7 @@ if (!$queryIdentificador) {
         ], JSON_UNESCAPED_UNICODE);
     }
 }
-function DataExcel($datos) {
+function DataExcel($datos, int $companyId) {
     $conn = conecta();
     $dataInsertada = 0;
 
@@ -1384,7 +1417,8 @@ function DataExcel($datos) {
     for ($i = 0; $i < count($datos); $i++) {
         $item = $datos[$i];
 
-        $idEmpresa = intval($item->IdEmpresaDB ?? 0);
+        // La empresa siempre se obtiene de la sesión; nunca de la hoja importada.
+        $idEmpresa = $companyId;
 
         if ($idEmpresa <= 0) {
             continue;
@@ -1558,20 +1592,30 @@ function getMyProducts($idEmpresa) {
     echo json_encode($art, JSON_UNESCAPED_UNICODE);
 }
     function deleteImagen($img, $idA){
-        $sql = "SELECT img from articulos where id = $idA";
-        $query = mysqli_query(conecta(),$sql);
+        $conn = conecta();
+        $idA = (int)$idA;
+        $stmt = $conn->prepare('SELECT img FROM articulos WHERE id = ?');
+        $stmt->bind_param('i', $idA);
+        $stmt->execute();
+        $query = $stmt->get_result();
          while($row = mysqli_fetch_array($query)){
             $Num = explode(",", $row['img']);
             if (($clave = array_search($img, $Num)) !== false) {
                 unset($Num[$clave]);
                 $arr = implode(",", $Num);
-                $sql2 = mysqli_query(conecta(),"UPDATE articulos SET img ='".$arr."' where id = ".$idA);
+                $update = $conn->prepare('UPDATE articulos SET img = ? WHERE id = ?');
+                $update->bind_param('si', $arr, $idA);
+                $update->execute();
             }
         }
     }
     function UpdateImagesA($img, $idA){
-         $sql = "SELECT img from articulos where id = $idA";
-        $query = mysqli_query(conecta(),$sql);
+        $conn = conecta();
+        $idA = (int)$idA;
+        $stmt = $conn->prepare('SELECT img FROM articulos WHERE id = ?');
+        $stmt->bind_param('i', $idA);
+        $stmt->execute();
+        $query = $stmt->get_result();
         $Num=[];
          while($row = mysqli_fetch_array($query)){
             if($row['img'] !=""){
@@ -1579,7 +1623,9 @@ function getMyProducts($idEmpresa) {
             }
             array_push($Num,$img);
             $arr = implode(",", $Num);
-            $sql2 = mysqli_query(conecta(),"UPDATE articulos SET img ='".$arr."' where id = ".$idA);
+            $update = $conn->prepare('UPDATE articulos SET img = ? WHERE id = ?');
+            $update->bind_param('si', $arr, $idA);
+            $update->execute();
             echo "Imagenactualizadas";
         }
     }
@@ -1612,108 +1658,123 @@ function updateProducto(
     $monto = floatval($monto);
     $montoOferta = floatval($montoOferta);
 
-    $Categoria = mysqli_real_escape_string($con, $Categoria);
-    $Estado = mysqli_real_escape_string($con, $Estado);
-    $Estatus = mysqli_real_escape_string($con, $Estatus);
-    $descripcion = mysqli_real_escape_string($con, $descripcion);
-    $nombre = mysqli_real_escape_string($con, $nombre);
-    $marca = mysqli_real_escape_string($con, $marca);
-    $codigo = mysqli_real_escape_string($con, $codigo);
-    $peso = mysqli_real_escape_string($con, $peso);
-    $TiempoEn = mysqli_real_escape_string($con, $TiempoEn);
-    $TiempoEnAg = mysqli_real_escape_string($con, $TiempoEnAg);
-    $PDF = mysqli_real_escape_string($con, $PDF);
-    $almacen = mysqli_real_escape_string($con, $almacen);
-    $almacenUbi = mysqli_real_escape_string($con, $almacenUbi);
-    $numParte = mysqli_real_escape_string($con, $numParte);
+    $stmt = $con->prepare(
+        'UPDATE articulos SET nombre = ?, descripcion = ?, monto = ?, montoOferta = ?, Categoria = ?, Stock = ?, Estado = ?, Estatus = ?, Oferta = ?, Marca = ?, CodigoProveedor = ?, Peso = ?, TempodeEntrega = ?, TempoDdeEntregaAgotado = ?, PDF = ?, almacen = ?, ubiAlma = ?, numParte = ? WHERE id = ?'
+    );
+    $stmt->bind_param(
+        'ssddsississsssssssi',
+        $nombre, $descripcion, $monto, $montoOferta, $Categoria, $Stock,
+        $Estado, $Estatus, $Oferta, $marca, $codigo, $peso, $TiempoEn,
+        $TiempoEnAg, $PDF, $almacen, $almacenUbi, $numParte, $id
+    );
 
-    $sql = "
-        UPDATE articulos SET
-            nombre = '$nombre',
-            descripcion = '$descripcion',
-            monto = $monto,
-            montoOferta = $montoOferta,
-            Categoria = '$Categoria',
-            Stock = $Stock,
-            Estado = '$Estado',
-            Estatus = '$Estatus',
-            Oferta = $Oferta,
-            Marca = '$marca',
-            CodigoProveedor = '$codigo',
-            Peso = '$peso',
-            TempodeEntrega = '$TiempoEn',
-            TempoDdeEntregaAgotado = '$TiempoEnAg',
-            PDF = '$PDF',
-            almacen = '$almacen',
-            ubiAlma = '$almacenUbi',
-            numParte = '$numParte'
-        WHERE id = $id
-    ";
-
-    $query = mysqli_query($con, $sql);
-
-    if (!$query) {
+    if (!$stmt->execute()) {
         echo json_encode([
             "ok" => false,
-            "message" => mysqli_error($con),
-            "sql" => $sql
+            "message" => $stmt->error
         ], JSON_UNESCAPED_UNICODE);
         return;
     }
 
     echo "Actualizado";
 }
-    function updateProductos($datos){
-        $dataActualizada = 0;
-        for($i=0; $i<count($datos); $i++){
-            if($datos[$i]->PDF == 1){
-                 try {
-                        $sql = "UPDATE articulos set nombre ='".$datos[$i]->Nombre."', descripcion = '".$datos[$i]->Descripcion."',monto=".$datos[$i]->Precio.",montoOferta=".$datos[$i]->PrecioOferta.",Categoria='".$datos[$i]->Categoria."',Stock=".$datos[$i]->Stock.",Estado='".$datos[$i]->Estado."',Estatus='".$datos[$i]->Estatus."',Oferta=".$datos[$i]->Oferta.",Marca='".$datos[$i]->Marca."',CodigoProveedor='".$datos[$i]->CodigoProveedor."',Peso='".$datos[$i]->Peso."',TempodeEntrega='".$datos[$i]->TempodeEntrega."',TempoDdeEntregaAgotado='".$datos[$i]->TempoDdeEntregaAgotado."',almacen= '".$datos[$i]->almacen."',ubiAlma= '".$datos[$i]->almacenUbi."' where id=".$datos[$i]->id;
-                        $query = mysqli_query(conecta(),$sql);
-                          $dataInsertada++;
-                    } catch (Exception $e) {
-                        echo 'Excepción capturada: ',  $e->getMessage(), "\n";
-                    }
-                 
-            }else{
-                $sql = "UPDATE articulos set nombre ='".$datos[$i]->Nombre."', descripcion = '".$datos[$i]->Descripcion."',monto=".$datos[$i]->Precio.",montoOferta=".$datos[$i]->PrecioOferta.",Categoria='".$datos[$i]->Categoria."',Stock=".$datos[$i]->Stock.",Estado='".$datos[$i]->Estado."',Estatus='".$datos[$i]->Estatus."',Oferta=".$datos[$i]->Oferta.",Marca='".$datos[$i]->Marca."',CodigoProveedor='".$datos[$i]->CodigoProveedor."',Peso='".$datos[$i]->Peso."',TempodeEntrega='".$datos[$i]->TempodeEntrega."',TempoDdeEntregaAgotado='".$datos[$i]->TempoDdeEntregaAgotado."', PDF = '".$datos[$i]->PDF."',almacen= '".$datos[$i]->almacen."',ubiAlma= '".$datos[$i]->almacenUbi."' where id=".$datos[$i]->id;
-                 $query = mysqli_query(conecta(),$sql);
-                  $dataInsertada++;
-            }
-           
+    function updateProductos($datos, int $companyId){
+        if (!is_array($datos)) {
+            http_response_code(422);
+            echo 'DatosInvalidos';
+            return;
         }
-        echo "ElementosActualizados";
+
+        $conn = conecta();
+        $stmt = $conn->prepare(
+            'UPDATE articulos SET nombre = ?, descripcion = ?, monto = ?, montoOferta = ?, Categoria = ?, Stock = ?, Estado = ?, Estatus = ?, Oferta = ?, Marca = ?, CodigoProveedor = ?, Peso = ?, TempodeEntrega = ?, TempoDdeEntregaAgotado = ?, PDF = COALESCE(?, PDF), almacen = ?, ubiAlma = ? WHERE id = ? AND empresa = ?'
+        );
+
+        $conn->begin_transaction();
+        try {
+            foreach ($datos as $item) {
+                $nombre = trim((string) ($item->Nombre ?? ''));
+                $descripcion = trim((string) ($item->Descripcion ?? ''));
+                $precio = (float) ($item->Precio ?? 0);
+                $precioOferta = (float) ($item->PrecioOferta ?? 0);
+                $categoria = trim((string) ($item->Categoria ?? ''));
+                $stock = max(0, (int) ($item->Stock ?? 0));
+                $estado = (string) ($item->Estado ?? '1');
+                $estatus = (string) ($item->Estatus ?? '1');
+                $oferta = (int) ($item->Oferta ?? 0);
+                $marca = trim((string) ($item->Marca ?? ''));
+                $codigo = trim((string) ($item->CodigoProveedor ?? ''));
+                $peso = trim((string) ($item->Peso ?? ''));
+                $tiempo = trim((string) ($item->TempodeEntrega ?? ''));
+                $tiempoAgotado = trim((string) ($item->TempoDdeEntregaAgotado ?? ''));
+                $pdf = ($item->PDF ?? 1) == 1 ? null : (string) $item->PDF;
+                $almacen = trim((string) ($item->almacen ?? ''));
+                $ubicacion = trim((string) ($item->almacenUbi ?? ''));
+                $id = (int) ($item->id ?? 0);
+
+                $stmt->bind_param(
+                    'ssddsississssssssii',
+                    $nombre, $descripcion, $precio, $precioOferta, $categoria, $stock,
+                    $estado, $estatus, $oferta, $marca, $codigo, $peso, $tiempo,
+                    $tiempoAgotado, $pdf, $almacen, $ubicacion, $id, $companyId
+                );
+                $stmt->execute();
+            }
+            $conn->commit();
+            echo 'ElementosActualizados';
+        } catch (Throwable $error) {
+            $conn->rollback();
+            throw $error;
+        }
     }
     function encriptarPassword($password) {
-    $secretKey = 'Badger2015$'; // Clave secreta (asegúrate de guardar esta clave de forma segura)
-    $iv = random_bytes(openssl_cipher_iv_length('aes-256-cbc')); // Generar un vector de inicialización aleatorio
-    $encrypted = openssl_encrypt($password, 'aes-256-cbc', $secretKey, 0, $iv);
-    return base64_encode($encrypted . '::' . $iv); // Combinar el texto cifrado y el IV codificados en base64
-}
+        return hashPassword((string) $password);
+    }
     function Registrar($nombre,$correo,$pass){
         $conn = conecta();
-        $sql1 = "SELECT * FROM usuarios WHERE Correo = '$correo'";
-        $result = mysqli_query($conn, $sql1);
+        $correo = trim((string) $correo);
+        $nombre = trim((string) $nombre);
+        if (!filter_var($correo, FILTER_VALIDATE_EMAIL) || $nombre === '' || strlen((string) $pass) < 8) {
+            http_response_code(422);
+            echo "DatosInvalidos";
+            return;
+        }
+
+        $lookup = $conn->prepare('SELECT id FROM usuarios WHERE Correo = ? LIMIT 1');
+        $lookup->bind_param('s', $correo);
+        $lookup->execute();
+        $result = $lookup->get_result();
         if (mysqli_num_rows($result) > 0) {
             echo "YaExiste";
         } else{
             $encryptedPassword = encriptarPassword($pass);
-            $sql = "INSERT INTO usuarios values(default,'".$nombre."','".$correo."','".$encryptedPassword."', null, default, '1',null,1)";
-            // Ejecuta la consulta
-            if (mysqli_query($conn, $sql)) {
-                $lastInsertId = mysqli_insert_id($conn); // Obtiene el ID del registro insertado
-    
-                $sql2 = "INSERT INTO datosgenerales values(default,$lastInsertId,null,null,null,null,null,null,null,null,null,null,null,null,null)";
-                $query2 = mysqli_query(conecta(),$sql2);
+            $conn->begin_transaction();
+            $insert = $conn->prepare(
+                "INSERT INTO usuarios (Nombre, Correo, Password, img, google, tipoUser, Empresa, Estatus)
+                 VALUES (?, ?, ?, NULL, '0', '1', NULL, '1')"
+            );
+            $insert->bind_param('sss', $nombre, $correo, $encryptedPassword);
+            if ($insert->execute()) {
+                $lastInsertId = $conn->insert_id;
+                $details = $conn->prepare('INSERT INTO datosgenerales (idusuario) VALUES (?)');
+                $details->bind_param('i', $lastInsertId);
+                $details->execute();
+                $conn->commit();
                 echo "RegistroUsuario";
             } else {
-                echo "Error al insertar el registro: " . mysqli_error($conn);
+                $conn->rollback();
+                http_response_code(500);
+                echo "ErrorRegistro";
             }
         }
         
     }
     function gustos($idU,$Nume){
          $conn = conecta();
+         if (normalizedCommerceAvailable($conn)) {
+             echo addCommerceItem($conn, 'wishlist', (int) $idU, (int) $Nume) ? 'AgregadoGustos' : 'ExisteGustos';
+             return;
+         }
          $sql = "SELECT id, count(id) as num, IdArticulos FROM gustosarticulos where idUsuario =$idU";
          $query = mysqli_query(conecta(),$sql);
           while($row = mysqli_fetch_array($query)){
@@ -1746,6 +1807,10 @@ function updateProducto(
     
     function carrito($idU,$Nume){
          $conn = conecta();
+         if (normalizedCommerceAvailable($conn)) {
+             echo addCommerceItem($conn, 'cart', (int) $idU, (int) $Nume) ? 'Agregado' : 'Existe';
+             return;
+         }
          $sql = "SELECT id, count(id) as num, IdArticulos FROM carrito where idUsuario =$idU";
          $query = mysqli_query(conecta(),$sql);
           while($row = mysqli_fetch_array($query)){
@@ -1777,6 +1842,11 @@ function updateProducto(
     }
  function deleteItemGustos($idU, $iden) {
     $conn = conecta();
+
+    if (normalizedCommerceAvailable($conn)) {
+        echo removeCommerceItem($conn, 'wishlist', (int) $idU, (int) $iden) ? 'EliminadoGusto' : 'NoEncontrado';
+        return;
+    }
 
     // Evitar la inyección de SQL utilizando consultas preparadas
     $sql = "SELECT id, count(id) as num, IdArticulos FROM gustosarticulos WHERE idUsuario = ?";
@@ -1811,41 +1881,96 @@ function updateProducto(
     mysqli_close($conn);
 }
 
-     function RegistrarGoogle($nombre,$correo,$IMG){
-        $conn = conecta();
-        $sql1 = "SELECT * FROM usuarios WHERE Correo = '$correo'";
-        $result = mysqli_query($conn, $sql1);
-        if (mysqli_num_rows($result) > 0) {
-                $query = mysqli_query(conecta(),"SELECT id, Nombre, img, tipoUser,google from usuarios where Correo = '".$correo."'");
-                  $row2 = $query->fetch_all(MYSQLI_ASSOC);
-                  while($row = mysqli_fetch_array($query)){ 
-                      $row2 = $query->fetch_all(MYSQLI_ASSOC);
-                  }
-                  echo json_encode($row2);
-        } else{
-            $sql = "INSERT INTO usuarios values(default,'".$nombre."','".$correo."','123', '".$IMG."', '1', '1',null,1)";
-            // Ejecuta la consulta
-            if (mysqli_query($conn, $sql)) {
-                $lastInsertId = mysqli_insert_id($conn); // Obtiene el ID del registro insertado
-    
-                $sql2 = "INSERT INTO datosgenerales values(default,$lastInsertId,null,null,null,null,null,null,null,null,null,null,null,null,null)";
-
-                 $query2 = mysqli_query(conecta(),$sql2);
-                //Get Info insertada
-                $query = mysqli_query(conecta(),"SELECT id, Nombre, img, tipoUser,google from usuarios where id = ".$lastInsertId);
-                  $row2 = $query->fetch_all(MYSQLI_ASSOC);
-                  while($row = mysqli_fetch_array($query)){ 
-                      $row2 = $query->fetch_all(MYSQLI_ASSOC);
-                  }
-                  echo json_encode($row2);
-            } else {
-                echo "Error al insertar el registro: " . mysqli_error($conn);
-            }
-            
-            
-        }
-        
+function verifyGoogleIdentity(string $token): ?array {
+    $clientId = env('GOOGLE_CLIENT_ID', '') ?? '';
+    if ($token === '' || $clientId === '' || !function_exists('curl_init')) {
+        return null;
     }
+
+    $curl = curl_init('https://oauth2.googleapis.com/tokeninfo?id_token=' . rawurlencode($token));
+    curl_setopt_array($curl, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 8,
+        CURLOPT_SSL_VERIFYPEER => true,
+    ]);
+    $response = curl_exec($curl);
+    $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    curl_close($curl);
+
+    if ($status !== 200 || !is_string($response)) {
+        return null;
+    }
+
+    $identity = json_decode($response, true);
+    if (!is_array($identity)
+        || ($identity['aud'] ?? '') !== $clientId
+        || ($identity['email_verified'] ?? 'false') !== 'true') {
+        return null;
+    }
+    return $identity;
+}
+
+function RegistrarGoogle($token){
+    $identity = verifyGoogleIdentity((string) $token);
+    if ($identity === null) {
+        http_response_code(401);
+        echo json_encode(['ok' => false, 'message' => 'Identidad de Google inválida']);
+        return;
+    }
+
+    $conn = conecta();
+    $correo = trim((string) $identity['email']);
+    $nombre = trim((string) ($identity['name'] ?? $correo));
+    $imagen = (string) ($identity['picture'] ?? '');
+
+    $lookup = $conn->prepare(
+        'SELECT id, Nombre, img, tipoUser, google, Empresa, Estatus FROM usuarios WHERE Correo = ? LIMIT 1'
+    );
+    $lookup->bind_param('s', $correo);
+    $lookup->execute();
+    $row = $lookup->get_result()->fetch_assoc();
+
+    if ($row === null) {
+        $randomPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+        $insert = $conn->prepare(
+            "INSERT INTO usuarios (Nombre, Correo, Password, img, google, tipoUser, Empresa, Estatus)
+             VALUES (?, ?, ?, ?, '1', '1', NULL, '1')"
+        );
+        $insert->bind_param('ssss', $nombre, $correo, $randomPassword, $imagen);
+        $insert->execute();
+        $userId = $conn->insert_id;
+        $details = $conn->prepare('INSERT INTO datosgenerales (idusuario) VALUES (?)');
+        $details->bind_param('i', $userId);
+        $details->execute();
+        $row = [
+            'id' => $userId,
+            'Nombre' => $nombre,
+            'img' => $imagen,
+            'tipoUser' => '1',
+            'google' => '1',
+            'Empresa' => null,
+            'Estatus' => '1',
+        ];
+    }
+
+    if (($row['Estatus'] ?? '0') !== '1') {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'message' => 'Usuario inactivo']);
+        return;
+    }
+
+    $userData = [
+        'id' => (int) $row['id'],
+        'Nombre' => $row['Nombre'],
+        'img' => $row['img'],
+        'tipoUser' => $row['tipoUser'],
+        'google' => '1',
+        'Empresa' => $row['Empresa'] === null ? null : (int) $row['Empresa'],
+    ];
+    session_regenerate_id(true);
+    $_SESSION['user'] = $userData;
+    echo json_encode([$userData], JSON_UNESCAPED_UNICODE);
+}
     function ElementsToNoti($idU){
         $query = mysqli_query(conecta(),"SELECT COUNT(*) AS total FROM notificaciones WHERE idU = $idU and Estatus= '1'");
         $resultado = mysqli_fetch_assoc($query);
@@ -1891,15 +2016,14 @@ function updateProducto(
        function getDatosGenerales($idU){
         $conn = conecta();
 
-        $query = mysqli_query($conn, "SELECT dg.telefono, dg.pais, dg.estado, dg.municipio, dg.Direccion, dg.CP, dg.Estado2, dg.Municipio2, dg.Direccion2, dg.CP2, dg.latitude, dg.longitude, u.Nombre, u.Correo, u.Password, u.img, u.google FROM datosgenerales dg INNER JOIN usuarios u ON dg.idusuario = u.id WHERE u.id = $idU");
+        $stmt = $conn->prepare("SELECT dg.telefono, dg.pais, dg.estado, dg.municipio, dg.Direccion, dg.CP, dg.Estado2, dg.Municipio2, dg.Direccion2, dg.CP2, dg.latitude, dg.longitude, u.Nombre, u.Correo, u.img, u.google FROM datosgenerales dg INNER JOIN usuarios u ON dg.idusuario = u.id WHERE u.id = ?");
+        $stmt->bind_param('i', $idU);
+        $stmt->execute();
+        $query = $stmt->get_result();
     
         $result = array(); // Array para almacenar los resultados
     
         while ($row = mysqli_fetch_assoc($query)) {
-            // Si la contraseña está encriptada, desencriptarla antes de incluirla en el resultado
-            if (isset($row['Password'])) {
-                $row['Password'] = desencriptarPassword($row['Password']);
-            }
             $result[] = $row; // Agregar cada fila al array de resultados
         }
     
@@ -1950,39 +2074,95 @@ function updateProducto(
     }
     function SaveDetailsUser($idU,$Nombre,$Telefono,$Password,$Direccion,$CP,$Estado,$Municipio,$Direccion2,$CP2,$Estado2,$Municipio2,$OtraUbiCheck){
         $conn = conecta();
-        $encryptedPassword = encriptarPassword($Password);
-        $query = mysqli_query(conecta(),"UPDATE usuarios set Nombre = '$Nombre', Password = '$encryptedPassword' where id = $idU");
-        if($OtraUbiCheck == 1){
-             $query2 = mysqli_query(conecta(),"UPDATE datosgenerales set telefono = '$Telefono', Direccion = '$Direccion', CP = '$CP', estado = '$Estado', municipio = '$Municipio' where idusuario = $idU");
-        }else{
-             $query2 = mysqli_query(conecta(),"UPDATE datosgenerales set telefono = '$Telefono', Direccion = '$Direccion', CP = '$CP', estado = '$Estado', municipio = '$Municipio', Direccion2 = '$Direccion2', CP2 = '$CP2', Estado2 = '$Estado2', Municipio2 = '$Municipio2' where idusuario = $idU");
+        $name = trim((string) $Nombre);
+        if ($name === '') {
+            http_response_code(422);
+            echo 'DatosInvalidos';
+            return;
         }
-       
+
+        if (trim((string) $Password) !== '') {
+            if (strlen((string) $Password) < 8) {
+                http_response_code(422);
+                echo 'PasswordInvalido';
+                return;
+            }
+            $hash = password_hash((string) $Password, PASSWORD_DEFAULT);
+            $userStmt = $conn->prepare('UPDATE usuarios SET Nombre = ?, Password = ? WHERE id = ?');
+            $userStmt->bind_param('ssi', $name, $hash, $idU);
+        } else {
+            $userStmt = $conn->prepare('UPDATE usuarios SET Nombre = ? WHERE id = ?');
+            $userStmt->bind_param('si', $name, $idU);
+        }
+        $userStmt->execute();
+
+        $detailsStmt = $conn->prepare(
+            'UPDATE datosgenerales SET telefono = ?, Direccion = ?, CP = ?, estado = ?, municipio = ?, Direccion2 = ?, CP2 = ?, Estado2 = ?, Municipio2 = ? WHERE idusuario = ?'
+        );
+        if ((int) $OtraUbiCheck === 1) {
+            $Direccion2 = null;
+            $CP2 = null;
+            $Estado2 = null;
+            $Municipio2 = null;
+        }
+        $detailsStmt->bind_param(
+            'sssssssssi',
+            $Telefono,
+            $Direccion,
+            $CP,
+            $Estado,
+            $Municipio,
+            $Direccion2,
+            $CP2,
+            $Estado2,
+            $Municipio2,
+            $idU
+        );
+        $detailsStmt->execute();
         echo "Actualizado";
     }
     function saveUbicacion($idU,$latitude,$longitude){
         $conn = conecta();
-        $query = mysqli_query(conecta(), "UPDATE datosgenerales set latitude = '$latitude', longitude = '$longitude' where idusuario = $idU");
+        $stmt = $conn->prepare('UPDATE datosgenerales SET latitude = ?, longitude = ? WHERE idusuario = ?');
+        $stmt->bind_param('ssi', $latitude, $longitude, $idU);
+        $stmt->execute();
         echo "Guardada";
     }
     function saveImagesUser($data){
-        $input = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        $strength = 20;
-        $input_length = strlen($input);
-        $random_string = '';
-        for($z = 0; $z < $strength; $z++) {
-            $random_character = $input[mt_rand(0, $input_length - 1)];
-            $random_string .= $random_character;
-            if($z == 19){
-                $name = $random_string . ".png";
-                if (move_uploaded_file($data['tmp_name'], 'ImagesUser/' . $name)) {
-                    echo json_encode($name);
-                } 
-            }
+        if (!isset($data['tmp_name']) || ($data['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'message' => 'Imagen inválida']);
+            return;
         }
+        if (($data['size'] ?? 0) <= 0 || $data['size'] > 5 * 1024 * 1024) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'message' => 'La imagen supera el límite de 5 MB']);
+            return;
+        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($data['tmp_name']);
+        if (!in_array($mime, ['image/jpeg', 'image/png'], true) || getimagesize($data['tmp_name']) === false) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'message' => 'El contenido no es una imagen válida']);
+            return;
+        }
+        $extension = $mime === 'image/png' ? 'png' : 'jpg';
+        $name = bin2hex(random_bytes(16)) . '.' . $extension;
+        $directory = __DIR__ . '/ImagesUser';
+        if (!is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+        if (!move_uploaded_file($data['tmp_name'], $directory . '/' . $name)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'message' => 'No se pudo guardar la imagen']);
+            return;
+        }
+        echo json_encode($name);
     }
    function UpdateImagesUser($img, $idU){
-            $sql2 = mysqli_query(conecta(),"UPDATE usuarios SET img ='".$img."' where id = ".$idU);
+            $conn = conecta();
+            $stmt = $conn->prepare('UPDATE usuarios SET img = ? WHERE id = ?');
+            $stmt->bind_param('si', $img, $idU);
+            $stmt->execute();
             echo "ImagenUsuario";
     }
      function getDatosGenerales2($idU){
@@ -2097,7 +2277,7 @@ function updateProducto(
 
         $query = mysqli_query($conn, "
             SELECT
-                u.*,
+                u.id, u.Nombre, u.Correo, u.img, u.google, u.tipoUser, u.Empresa, u.Estatus,
                 e.nombre AS nombreEmpresa
             FROM usuarios u
             LEFT JOIN empresas e ON e.id = u.Empresa
@@ -2109,10 +2289,6 @@ function updateProducto(
 
         if ($query) {
             while ($row = mysqli_fetch_assoc($query)) {
-                if (isset($row['Password']) && $row['Password'] !== '' && $row['Password'] !== '123') {
-                    $desencriptada = desencriptarPassword($row['Password']);
-                    $row['Password'] = $desencriptada !== false ? $desencriptada : '';
-                }
                 $result[] = $row;
             }
         }
@@ -2120,10 +2296,27 @@ function updateProducto(
         echo json_encode($result);
         mysqli_close($conn);
     }
-    function EditUserByProveedor($Nombre, $Password, $UserType, $Estatus, $id){
+    function EditUserByProveedor($Nombre, $Password, $UserType, $Estatus, $id, $empresaId){
         $conn = conecta();
-         $encryptedPassword = encriptarPassword($Password);
-        $query = mysqli_query($conn, "UPDATE usuarios set Nombre = '$Nombre',Password = '$encryptedPassword', tipoUser = '$UserType', Estatus = '$Estatus'  WHERE id =$id");
+        if (trim((string) $Password) !== '') {
+            $encryptedPassword = hashPassword((string) $Password);
+            $stmt = $conn->prepare(
+                'UPDATE usuarios SET Nombre = ?, Password = ?, tipoUser = ?, Estatus = ? WHERE id = ? AND Empresa = ?'
+            );
+            $stmt->bind_param('ssssii', $Nombre, $encryptedPassword, $UserType, $Estatus, $id, $empresaId);
+        } else {
+            $stmt = $conn->prepare(
+                'UPDATE usuarios SET Nombre = ?, tipoUser = ?, Estatus = ? WHERE id = ? AND Empresa = ?'
+            );
+            $stmt->bind_param('sssii', $Nombre, $UserType, $Estatus, $id, $empresaId);
+        }
+        $stmt->execute();
+        if ($stmt->affected_rows === 0) {
+            http_response_code(404);
+            echo 'UsuarioNoEncontrado';
+            return;
+        }
+        echo 'Actualizado';
     }
     function NewUserByProveedor($Nombre, $Password, $UserType, $Correo, $id){
         $conn = conecta();

@@ -1,4 +1,4 @@
-import axios from 'axios';
+import HTTP from '../../api/http';
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
     Container,
@@ -41,9 +41,6 @@ import { useNavigate } from 'react-router';
 import { Link } from 'react-router-dom';
 import Footer from '../components/footer';
 
-const HTTP = axios.create({
-    baseURL: 'https://badgercore.cloud/MRO/Server/Data.php'
-});
 
 const IMAGE_BASE_URL = 'https://badgercore.cloud/MRO/Server/Images/';
 const DEFAULT_IMAGE = 'Box.jpg';

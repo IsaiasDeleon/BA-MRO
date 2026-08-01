@@ -1,11 +1,8 @@
 import { useState, useEffect, useContext } from "react";
 import { AuthContext } from "../auth/AuthContext";
-import axios from "axios";
+import HTTP from "../api/http";
 import { useNavigate } from "react-router";
 
-const HTTP = axios.create({
-    baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-});
 
 export const useAppState = () => {
     const navigate = useNavigate();

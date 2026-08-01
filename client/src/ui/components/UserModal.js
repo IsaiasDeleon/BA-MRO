@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import { Modal, Button, Form, Alert, Spinner } from 'react-bootstrap';
 import { AuthContext } from '../../auth/AuthContext';
 import { useNavigate } from 'react-router';
-import axios from 'axios';
+import HTTP from '../../api/http';
 import { Noti } from '../components/Notificaciones';
 import { gapi } from 'gapi-script';
 import LoginB from './LoginB';
@@ -18,12 +18,8 @@ import {
     X
 } from 'react-feather';
 
-const HTTP = axios.create({
-    baseURL: 'https://badgercore.cloud/MRO/Server/Data.php'
-});
 
-const clientId =
-    '834174042599-ok7fjvug6opngk4devckt6kgcrc3iclf.apps.googleusercontent.com';
+const clientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
 const styles = {
     modalContent: {

@@ -104,12 +104,12 @@ $message = '
 
     // Configuración del servidor
      $mail->isSMTP();
-$mail->Host = 'smtp.hostinger.com'; // Outlook SMTP server
+$mail->Host = env('MAIL_HOST', 'smtp.hostinger.com') ?? 'smtp.hostinger.com';
 $mail->SMTPAuth = true;
-$mail->Username = 'info@ba-mro.mx'; // Your Outlook email address
-$mail->Password = 'Badger2015$'; // Your Outlook email password
+$mail->Username = env('MAIL_USERNAME', '') ?? '';
+$mail->Password = env('MAIL_PASSWORD', '') ?? '';
 $mail->SMTPSecure = 'tls'; // Use 'tls' instead of 'ssl' for Outlook
-$mail->Port = 587;
+$mail->Port = (int) (env('MAIL_PORT', '587') ?? '587');
 $mail->isHTML(true);
 $mail->CharSet = 'UTF-8';
 

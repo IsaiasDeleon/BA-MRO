@@ -1,19 +1,15 @@
 import { useContext } from "react"
 import { GoogleLogin } from "react-google-login";
-import axios from "axios";
+import HTTP from "../../api/http";
 import { AuthContext } from "../../auth/AuthContext";
 import { useNavigate } from "react-router";
-const clientId = "834174042599-ok7fjvug6opngk4devckt6kgcrc3iclf.apps.googleusercontent.com";
+const clientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
-const HTTP = axios.create({
-    //baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-    baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-})
 function LoginB ({ handleClose}) {
     const { Log } = useContext(AuthContext); 
     const navigate = useNavigate(); 
     const onSuccess = (res) => {
-        HTTP.post("/RegistrarGoogle",{"nombre":res.profileObj.name,"correo":res.profileObj.email, "IMG":res.profileObj.imageUrl}).then((response) => {
+        HTTP.post("/RegistrarGoogle", { token: res.tokenId }).then((response) => {
             const lastPath = localStorage.getItem('lastPath') || '/';
             let data = response.data[0];
             handleClose();

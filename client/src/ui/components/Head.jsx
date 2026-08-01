@@ -8,12 +8,9 @@ import WishlistOffcanvas from './WishlistOffcanvas';
 import ProfileMenu from './ProfileMenu';
 import NotiOofcanvas from './Notioffcanvas';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import HTTP from '../../api/http';
 import { Noti } from './Notificaciones';
 
-const HTTP = axios.create({
-    baseURL: 'https://badgercore.cloud/MRO/Server/Data.php'
-});
 
 export const Head = ({
     numArticulos,

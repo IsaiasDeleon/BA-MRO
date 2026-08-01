@@ -1,13 +1,9 @@
 import { useState } from "react"
-import axios from "axios";
+import HTTP from "../../api/http";
 
 import { useForm } from "../../hooks/useForm"
 import { Noti } from "./Notificaciones";
 
-const HTTP = axios.create({
-    //baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-    baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-})
 export const CardMisProductos = ({ id, img, descripcion, estrellas, monto, montoOferta, Stock, Estado, Estatus, nombre = "", Categoria, Oferta, saveOne, Fecha, empresa, Marca, CodigoProveedor, Peso, TempodeEntrega, TempoDdeEntregaAgotado, PDF, almacen, ubiAlma,identificadorA, numParte }) => {
     let O = Oferta === "0" ? false : true;
     const { onInputChange, nombreIN, descripcionIN, precioIN, precioOfertaIN, stokIN, estadoIN, categoriaIN, marcaIN, CodigoProveedorIN, PesoIN, TempodeEntregaIN, TempoDdeEntregaAgotadoIN,AlmacenIN,AlmaUbiIN } = useForm({

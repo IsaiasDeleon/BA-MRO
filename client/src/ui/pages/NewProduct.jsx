@@ -4,13 +4,9 @@ import * as XLSX from 'xlsx';
 import { useForm } from "../../hooks/useForm"
 import { Fotos } from "../components/fotos";
 import { AuthContext } from "../../auth/AuthContext";
-import axios from "axios";
+import HTTP from "../../api/http";
 import { Noti } from "../components/Notificaciones";
 const URLServer = "http://192.168.100.18:3020/"
-const HTTP = axios.create({
-    //baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-    baseURL: "https://badgercore.cloud/MRO/Server/Data.php"
-})
 export const NewProduct = ({ setMenu, setImagenesArray, imagesArray,busquedas }) => {
     let id = "New";
     let estrellas = 5;

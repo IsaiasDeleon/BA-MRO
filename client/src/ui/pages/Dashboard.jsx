@@ -25,14 +25,10 @@ import {
 } from 'react-feather';
 import EditProductModal from './EditProductModal';
 import { Link, useLocation } from 'react-router-dom';
-import axios from 'axios';
+import HTTP from '../../api/http';
 
 const ITEMS_PER_PAGE = 10;
 
-const HTTP = axios.create({
-  baseURL: "https://badgercore.cloud/MRO/Server/Data.php",
-  timeout: 90000
-});
 
 const PRODUCTOS_ACTUALIZADOS_EVENT = 'mro-productos-actualizados';
 

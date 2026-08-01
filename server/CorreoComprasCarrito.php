@@ -375,12 +375,12 @@ while ($row2 = mysqli_fetch_assoc($query2)) {
 try {
     // Configuración del servidor
      $mail->isSMTP();
-$mail->Host = 'smtp.hostinger.com'; // Outlook SMTP server
+$mail->Host = env('MAIL_HOST', 'smtp.hostinger.com') ?? 'smtp.hostinger.com';
 $mail->SMTPAuth = true;
-$mail->Username = 'info@ba-mro.mx'; // Your Outlook email address
-$mail->Password = 'Badger2015$'; // Your Outlook email password
+$mail->Username = env('MAIL_USERNAME', '') ?? '';
+$mail->Password = env('MAIL_PASSWORD', '') ?? '';
 $mail->SMTPSecure = 'tls'; // Use 'tls' instead of 'ssl' for Outlook
-$mail->Port = 587;
+$mail->Port = (int) (env('MAIL_PORT', '587') ?? '587');
 $mail->isHTML(true);
 $mail->CharSet = 'UTF-8';
 
@@ -393,12 +393,12 @@ $mail->Body    = $message;
 // Enviar el correo
 $mail->send();
 $mail2->isSMTP();
-$mail2->Host = 'smtp.hostinger.com'; // Outlook SMTP server
+$mail2->Host = env('MAIL_HOST', 'smtp.hostinger.com') ?? 'smtp.hostinger.com';
 $mail2->SMTPAuth = true;
-$mail2->Username = 'info@ba-mro.mx'; // Your Outlook email address
-$mail2->Password = 'Badger2015$'; // Your Outlook email password
+$mail2->Username = env('MAIL_USERNAME', '') ?? '';
+$mail2->Password = env('MAIL_PASSWORD', '') ?? '';
 $mail2->SMTPSecure = 'tls'; // Use 'tls' instead of 'ssl' for Outlook
-$mail2->Port = 587;
+$mail2->Port = (int) (env('MAIL_PORT', '587') ?? '587');
 $mail2->isHTML(true);
 $mail2->CharSet = 'UTF-8';
 

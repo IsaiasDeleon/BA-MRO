@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/config/Environment.php';
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
@@ -9,12 +10,12 @@ $mail = new PHPMailer(true);
 try {
     // Configuración del servidor
      $mail->isSMTP();
-$mail->Host = 'smtp.hostinger.com'; // Outlook SMTP server
+$mail->Host = env('MAIL_HOST', 'smtp.hostinger.com') ?? 'smtp.hostinger.com';
 $mail->SMTPAuth = true;
-$mail->Username = 'info@ba-mro.mx'; // Your Outlook email address
-$mail->Password = 'Badger2015$'; // Your Outlook email password
+$mail->Username = env('MAIL_USERNAME', '') ?? '';
+$mail->Password = env('MAIL_PASSWORD', '') ?? '';
 $mail->SMTPSecure = 'tls'; // Use 'tls' instead of 'ssl' for Outlook
-$mail->Port = 587;
+$mail->Port = (int) (env('MAIL_PORT', '587') ?? '587');
 $mail->SMTPDebug = 2;
    // Configuración del correo
     $mail->setFrom('info@ba-mro.mx', 'Reporte de retardos');
